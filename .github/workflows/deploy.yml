@@ -1,0 +1,55 @@
+name: Restore Clinical Library
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract and validate ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="clinical-library-v2.zip"
+
+          test -s "$ZIP"
+          unzip -t "$ZIP"
+          mkdir -p /tmp/clinical-library
+          unzip -o "$ZIP" -d /tmp/clinical-library
+
+          INDEX=$(find /tmp/clinical-library -type f -name index.html -print -quit)
+          test -n "$INDEX"
+          SOURCE=$(dirname "$INDEX")
+
+          for FILE in index.html style.css app.js book.js manifest.json sw.js icon-192.png icon-512.png original.pdf README.txt; do
+            test -s "$SOURCE/$FILE"
+          done
+
+          test -d "$SOURCE/pages"
+          COUNT=$(find "$SOURCE/pages" -type f -name '*.webp' -size +0c | wc -l)
+          test "$COUNT" -eq 123
+
+          cp -a "$SOURCE/." ./
+
+      - name: Commit restored files
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add index.html style.css app.js book.js manifest.json sw.js icon-192.png icon-512.png original.pdf README.txt pages/
+
+          if git diff --cached --quiet; then
+            echo "No changes required."
+          else
+            git commit -m "Restore Clinical Library v2 from ZIP"
+            git push origin HEAD:main
+          fi
