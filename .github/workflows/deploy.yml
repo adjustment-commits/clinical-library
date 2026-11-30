@@ -18,7 +18,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="clinical-library-v2.zip"
+          ZIP="clinical-library-v3.zip"
 
           test -s "$ZIP"
           unzip -t "$ZIP"
