@@ -1,41 +1,108 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f7f4"><meta name="apple-mobile-web-app-capable" content="yes"><title>Clinical Library | adjustment-lab</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="stylesheet" href="style.css"><script defer src="book.js"></script><script defer src="app.js"></script></head><body><header><small>ADJUSTMENT-LAB / CLINICAL LIBRARY</small><h1>投球障害の基礎と実践</h1><nav><button id="tocBtn">目次</button><button id="searchBtn">検索</button><button id="notesBtn">学習記録</button><button id="themeBtn">配色</button><button id="backupBtn">管理</button></nav><progress id="progress" max="123" value="1"></progress><small id="status" role="status"></small></header><main><div class="bar">
-  <button id="prev">前頁</button>
-  <label>頁 <input id="pageNum" type="number" min="1" max="123" value="1"> / 123</label>
-  <button id="next">次頁</button>
-  <button id="bookmark">しおり</button>
-  <button id="layout">原本表示</button>
-</div>
 
-<div id="tools" class="bar">
-  <span>本文を選択 →</span>
-  <button class="color yellow" data-color="yellow" aria-label="黄色マーカー">黄</button>
-  <button class="color green" data-color="green" aria-label="緑色マーカー">緑</button>
-  <button class="color blue" data-color="blue" aria-label="青色マーカー">青</button>
-  <button class="color pink" data-color="pink" aria-label="桃色マーカー">桃</button>
-  <button data-color="underline">下線</button>
-  <button id="addMemo">メモ</button>
-</div>
 
-<section id="visualWrap" class="visual-wrap" hidden>
-  <section id="facsimile" hidden>
-    <a id="imageLink" target="_blank" rel="noopener">
-      <img id="pageImage" alt="PDF原本のページ画像">
-    </a>
-    <p>画像をタップすると別画面で拡大できます。</p>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f7f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Clinical Library | adjustment-lab</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script defer src="book.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+
+<header>
+  <small>ADJUSTMENT-LAB / CLINICAL LIBRARY</small>
+  <h1>投球障害の基礎と実践</h1>
+  <nav>
+    <button id="tocBtn">目次</button>
+    <button id="searchBtn">検索</button>
+    <button id="notesBtn">学習記録</button>
+    <button id="themeBtn">配色</button>
+    <button id="backupBtn">管理</button>
+  </nav>
+  <progress id="progress" max="123" value="1"></progress>
+  <small id="status" role="status"></small>
+</header>
+
+<main>
+
+  <div class="bar">
+    <button id="prev">前頁</button>
+    <label>頁 <input id="pageNum" type="number" min="1" max="123" value="1"> / 123</label>
+    <button id="next">次頁</button>
+    <button id="bookmark">しおり</button>
+    <button id="layout">本文表示</button>
+  </div>
+
+  <div id="tools" class="bar" hidden>
+    <span>本文を選択 →</span>
+    <button class="color yellow" data-color="yellow" aria-label="黄色マーカー">黄</button>
+    <button class="color green" data-color="green" aria-label="緑色マーカー">緑</button>
+    <button class="color blue" data-color="blue" aria-label="青色マーカー">青</button>
+    <button class="color pink" data-color="pink" aria-label="桃色マーカー">桃</button>
+    <button data-color="underline">下線</button>
+    <button id="addMemo">メモ</button>
+  </div>
+
+  <section id="visualWrap" class="visual-wrap" hidden>
+
+    <section id="facsimile" hidden>
+      <a id="imageLink" target="_blank" rel="noopener">
+        <img id="pageImage" alt="PDF原本のページ画像">
+      </a>
+      <p>画像をタップすると別画面で拡大できます。</p>
+    </section>
+
+    <section id="figurePanel" class="figure-panel" hidden>
+      <div class="bar">
+        <strong>特殊テスト図版 / Visual atlas</strong>
+        <button id="figureImportBtn">図版を読み込む</button>
+        <button id="figureZoom" hidden>拡大表示</button>
+      </div>
+      <p id="figureStatus" role="status"></p>
+      <img id="figureImage" alt="学習用特殊テスト図版" hidden>
+      <small id="figureDisclaimer">
+        提供参考画像を用いた私的学習版・医療監修前。第三者への転載・公開は許諾確認後に行ってください。
+      </small>
+    </section>
+
   </section>
 
-  <section id="figurePanel" class="figure-panel" hidden>
-    <div class="bar">
-      <strong>特殊テスト図版 / Visual atlas</strong>
-      <button id="figureImportBtn">図版を読み込む</button>
-      <button id="figureZoom" hidden>拡大表示</button>
-    </div>
-    <p id="figureStatus" role="status"></p>
-    <img id="figureImage" alt="学習用特殊テスト図版" hidden>
-    <small id="figureDisclaimer">
-      提供参考画像を用いた私的学習版・医療監修前。第三者への転載・公開は許諾確認後に行ってください。
-    </small>
-  </section>
-</section>
+  <article id="reader" tabindex="0" hidden></article>
 
-<article id="reader" tabindex="0"></article><section id="facsimile" hidden><a id="imageLink" target="_blank" rel="noopener"><img id="pageImage" alt="PDF原本のページ画像"></a><p>画像をタップすると別画面で拡大できます。</p></section><section class="page-note"><label for="pageMemo">このページの学習メモ</label><textarea id="pageMemo" rows="4" placeholder="気づき・疑問・復習事項"></textarea><label><input type="checkbox" id="readCheck"> このページを学習済みにする</label></section><div class="bar"><button id="prev2">前頁</button><button id="next2">次頁</button></div></main><dialog id="panel"><div class="dialog-head"><h2 id="panelTitle"></h2><button id="closePanel">閉じる</button></div><div id="panelBody"></div></dialog><footer>学習用増補版原稿・医療専門職による監修前・非診療用</footer></body></html>
+  <section class="page-note">
+    <label for="pageMemo">このページの学習メモ</label>
+    <textarea id="pageMemo" rows="4" placeholder="気づき・疑問・復習事項"></textarea>
+    <label>
+      <input type="checkbox" id="readCheck">
+      このページを学習済みにする
+    </label>
+  </section>
+
+  <div class="bar">
+    <button id="prev2">前頁</button>
+    <button id="next2">次頁</button>
+  </div>
+
+</main>
+
+<dialog id="panel">
+  <div class="dialog-head">
+    <h2 id="panelTitle"></h2>
+    <button id="closePanel">閉じる</button>
+  </div>
+  <div id="panelBody"></div>
+</dialog>
+
+<footer>
+  学習用増補版原稿・医療専門職による監修前・非診療用
+</footer>
+
+</body>
+</html>
