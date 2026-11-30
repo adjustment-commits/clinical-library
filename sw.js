@@ -1,4 +1,6 @@
-const CACHE='clinical-library-v3.2';
+
+const CACHE='clinical-library-v3.3';
+
 const ASSETS=[
   './',
   './index.html',
@@ -9,7 +11,10 @@ const ASSETS=[
   './icon-192.png',
   './icon-512.png',
   './original.pdf',
-  ...Array.from({length:123},(_,i)=>`./pages/${String(i+1).padStart(3,'0')}.webp`)
+  ...Array.from(
+    {length:123},
+    (_,i)=>`./pages/${String(i+1).padStart(3,'0')}.webp`
+  )
 ];
 
 self.addEventListener('install',e=>
@@ -24,24 +29,46 @@ self.addEventListener('activate',e=>
   e.waitUntil(
     caches.keys()
       .then(keys=>Promise.all(
-        keys.filter(k=>k.startsWith('clinical-library-') && k!==CACHE).map(k=>caches.delete(k))
+        keys
+          .filter(k=>
+            k.startsWith('clinical-library-') &&
+            k!==CACHE
+          )
+          .map(k=>caches.delete(k))
       ))
       .then(()=>self.clients.claim())
   )
 );
 
 self.addEventListener('fetch',e=>{
-  if(e.request.method!=='GET' || new URL(e.request.url).origin!==self.location.origin) return;
+
+  if(
+    e.request.method!=='GET' ||
+    new URL(e.request.url).origin!==self.location.origin
+  )return;
+
   e.respondWith(
     caches.open(CACHE).then(async c=>{
+
       const hit=await c.match(e.request);
-      if(hit) return hit;
+
+      if(hit)return hit;
+
       try{
+
         return await fetch(e.request);
+
       }catch(err){
-        if(e.request.mode==='navigate') return c.match('./index.html');
+
+        if(e.request.mode==='navigate'){
+          return c.match('./index.html');
+        }
+
         throw err;
+
       }
+
     })
   );
+
 });
