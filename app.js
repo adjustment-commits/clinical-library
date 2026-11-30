@@ -903,3 +903,169 @@ if(
   status('ローカル閲覧モード。オフラインPWA機能はHTTPSで利用できます。');
 
 }
+
+
+/* ========================================
+   Clinical Library v3.3
+   Display Mode Controller
+   ======================================== */
+
+let displayModeV33='auto';
+
+function hasAtlasV33(){
+  return (
+    state.page>=82 &&
+    state.page<=118 &&
+    visualPack.has(state.page)
+  );
+}
+
+function activeModeV33(){
+
+  if(displayModeV33==='text'){
+    return 'text';
+  }
+
+  if(displayModeV33==='original'){
+    return 'original';
+  }
+
+  return hasAtlasV33()
+    ? 'figure'
+    : 'original';
+
+}
+
+function renderDisplayV33(){
+
+  const mode=activeModeV33();
+
+  const section=$('figurePanel');
+  const img=$('figureImage');
+  const wrap=$('visualWrap');
+  const facsimile=$('facsimile');
+
+  const isTest=
+    state.page>=82 &&
+    state.page<=118;
+
+  const f=visualPack.get(state.page);
+
+  if(section.parentElement!==wrap){
+    wrap.append(section);
+  }
+
+  original=mode!=='text';
+
+  reader.hidden=mode!=='text';
+
+  $('tools').hidden=mode!=='text';
+
+  wrap.hidden=mode==='text';
+
+  facsimile.hidden=mode!=='original';
+
+  section.hidden=!(
+    mode==='figure' ||
+    (
+      mode==='original' &&
+      isTest &&
+      !f
+    )
+  );
+
+  $('figureZoom').hidden=
+    mode!=='figure' || !f;
+
+  $('figureImportBtn').hidden=!!f;
+
+  img.hidden=mode!=='figure' || !f;
+
+  if(mode==='figure' && f){
+
+    if(img.getAttribute('src')!==f.data){
+      img.src=f.data;
+    }
+
+    img.alt=
+      f.name+' — 学習用参考図版';
+
+    $('figureStatus').textContent=
+      `図版 ${state.page-81}/37`;
+
+  }else{
+
+    img.removeAttribute('src');
+
+    $('figureStatus').textContent=
+      visualReady
+        ? '私的学習用図版JSONを読み込むと表示されます。'
+        : '図版データを確認中…';
+
+  }
+
+  if(mode==='figure'){
+
+    $('layout').textContent='原本表示';
+
+  }else if(mode==='original'){
+
+    $('layout').textContent='本文表示';
+
+  }else{
+
+    $('layout').textContent=
+      hasAtlasV33()
+        ? '図版表示'
+        : '原本表示';
+
+  }
+
+}
+
+renderFigure=renderDisplayV33;
+
+$('layout').onclick=()=>{
+
+  const mode=activeModeV33();
+
+  if(mode==='figure'){
+
+    displayModeV33='original';
+
+  }else if(mode==='original'){
+
+    displayModeV33='text';
+
+  }else{
+
+    displayModeV33='auto';
+
+  }
+
+  render();
+
+  window.scrollTo(0,0);
+
+};
+
+go=function(p){
+
+  if(!Number.isFinite(p))return;
+
+  state.page=Math.max(
+    1,
+    Math.min(N,Math.trunc(p))
+  );
+
+  displayModeV33='auto';
+
+  save();
+
+  render();
+
+  window.scrollTo(0,0);
+
+};
+
+render();
