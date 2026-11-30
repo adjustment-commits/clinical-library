@@ -1,42 +1,905 @@
+
 'use strict';
+
 const $=id=>document.getElementById(id), book=window.BOOK, N=book.length, KEY='adjustment-clinical-v1';
 const chapters=[[1,'表紙'],[2,'本書の使い方'],[3,'目次'],[4,'01 投球障害総論'],[8,'02 機能解剖学・肩'],[15,'03 機能解剖学・肘'],[21,'04 組織損傷と治癒'],[24,'05 投球バイオメカニクス'],[28,'06 投球障害肩'],[37,'07 投球障害肘'],[45,'08 臨床的評価法'],[53,'09 画像診断の基礎'],[55,'10 リハビリテーション'],[59,'11 投球・競技復帰'],[63,'12 ケーススタディ'],[69,'付録・記録シート'],[74,'参考文献'],[77, "第13章　臨床評価・特殊テストアトラス"],[78, "症状から評価を選ぶ：肩"],[79, "症状から評価を選ぶ：肘"],[80, "症状から評価を選ぶ：頸部・神経"],[81, "検査精度と結果の読み方"],[82, "01  Full can test"],[83, "02  Empty can test（Jobe test）"],[84, "03  Lift-off test"],[85, "04  Belly press test"],[86, "05  Bear hug test"],[87, "06  外旋抵抗テスト（Resisted external rotation）"],[88, "07  External rotation lag sign"],[89, "08  Hornblower sign"],[90, "09  Drop arm test"],[91, "10  Painful arc"],[92, "11  Neer test"],[93, "12  Hawkins-Kennedy test"],[94, "13  Speed test"],[95, "14  Yergason test"],[96, "15  O’Brien test（Active compression）"],[97, "16  Biceps load II test"],[98, "17  Anterior apprehension test"],[99, "18  Relocation test"],[100, "19  Sulcus sign"],[101, "20  Load and shift test"],[102, "21  Cross-body adduction test"],[103, "22  Scapular assistance test（SAT）"],[104, "23  Scapular retraction test（SRT）"],[105, "24  Valgus stress test"],[106, "25  Moving valgus stress test"],[107, "26  Milking maneuver"],[108, "27  手関節屈曲抵抗テスト"],[109, "28  前腕回内抵抗テスト"],[110, "29  Extension impingement test"],[111, "30  Radiocapitellar compression test"],[112, "31  Cozen test"],[113, "32  Tinel sign（肘部管）"],[114, "33  Elbow flexion test"],[115, "34  Spurling test"],[116, "35  Cervical distraction test"],[117, "36  ULNT1（上肢神経動態テスト）"],[118, "37  Shoulder abduction relief sign"],[119, "選定演習：肩の3症例"],[120, "選定演習：肘・頸部の3症例"],[121, "評価選定・記録シート"],[122, "第13章　関連文献"],[123, "第13章　関連文献"]];
 const colors=['yellow','green','blue','pink','underline'];
 const fresh=()=>({version:1,page:1,marks:[],bookmarks:[],read:[],memos:{},dark:false});
-let state=fresh(), selection=null, original=true; const reader=$('reader');
-function validate(s){if(!s||s.version!==1||!Number.isInteger(s.page)||s.page<1||s.page>N||!Array.isArray(s.marks)||!Array.isArray(s.bookmarks)||!Array.isArray(s.read)||!s.memos||typeof s.memos!=='object')throw Error('形式が異なります');const validPage=p=>Number.isInteger(p)&&p>=1&&p<=N; if(!s.bookmarks.every(validPage)||!s.read.every(validPage)||!s.marks.every(m=>m&&validPage(m.page)&&Number.isInteger(m.start)&&Number.isInteger(m.end)&&m.start>=0&&m.end>m.start&&m.end<=book[m.page-1].length&&colors.includes(m.color)&&typeof m.id==='string'&&typeof m.note==='string')||!Object.entries(s.memos).every(([k,v])=>validPage(Number(k))&&typeof v==='string'))throw Error('記録が不正です');return {version:1,page:s.page,marks:s.marks,bookmarks:[...new Set(s.bookmarks)],read:[...new Set(s.read)],memos:s.memos,dark:!!s.dark};}
-function status(s){$('status').textContent=s}try{const raw=localStorage.getItem(KEY);if(raw)state=validate(JSON.parse(raw))}catch(e){status('保存済み記録を読み込めませんでした。')}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch(e){status('保存できません。管理からバックアップしてください。');return false}}
-function el(tag,text,cls){const a=document.createElement(tag);if(text!==undefined)a.textContent=text;if(cls)a.className=cls;return a}
-function btn(text,fn){const a=el('button',text);a.addEventListener('click',fn);return a}
-function renderText(){const t=book[state.page-1], ms=state.marks.filter(m=>m.page===state.page);const points=[...new Set([0,t.length,...ms.flatMap(m=>[m.start,m.end])])].sort((a,b)=>a-b);reader.replaceChildren();for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1], active=ms.filter(m=>m.start<=a&&m.end>=b);const last=active.filter(m=>m.color!=='underline').at(-1);const node=el(last?'mark':'span',t.slice(a,b),[last?.color,active.some(m=>m.color==='underline')?'underline':''].filter(Boolean).join(' '));reader.append(node)}}
-function render(){selection=null;renderText();$('pageNum').value=state.page;$('progress').value=state.read.length;$('progress').max=N;$('progress').title=`学習済み ${state.read.length}/${N}`;$('bookmark').setAttribute('aria-pressed',state.bookmarks.includes(state.page));$('bookmark').textContent=state.bookmarks.includes(state.page)?'しおり解除':'しおり';$('pageMemo').value=state.memos[state.page]||'';$('readCheck').checked=state.read.includes(state.page);for(const id of ['prev','prev2'])$(id).disabled=state.page===1;for(const id of ['next','next2'])$(id).disabled=state.page===N;const url=`pages/${String(state.page).padStart(3,'0')}.webp`;$('pageImage').src=url;$('imageLink').href=url;$('reader').hidden=original;$('tools').hidden=original;$('facsimile').hidden=!original;$('layout').textContent=original?'本文表示':'原本表示';document.body.classList.toggle('dark',state.dark);renderFigure();}
-function go(p){if(!Number.isFinite(p))return;state.page=Math.max(1,Math.min(N,Math.trunc(p)));save();render();window.scrollTo(0,0)}
-function capture(){const s=window.getSelection();if(!s||s.isCollapsed||!s.rangeCount)return;const r=s.getRangeAt(0);if(!reader.contains(r.startContainer)||!reader.contains(r.endContainer))return;const a=r.cloneRange();a.selectNodeContents(reader);a.setEnd(r.startContainer,r.startOffset);const start=a.toString().length;const end=start+r.toString().length;if(end>start&&end<=book[state.page-1].length)selection={page:state.page,start,end};}
-document.addEventListener('selectionchange',capture);$('tools').addEventListener('pointerdown',capture);$('tools').addEventListener('mousedown',e=>{if(e.target.closest('button'))e.preventDefault()});
-function addMark(color,note=''){capture();if(!selection||selection.page!==state.page){status('先に本文の文字を選択してください。');return false}state.marks.push({...selection,color,note,id:crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`});const ok=save();window.getSelection()?.removeAllRanges();selection=null;renderText();if(ok)status('学習記録を保存しました。');return true}
-for(const b of document.querySelectorAll('[data-color]'))b.onclick=()=>addMark(b.dataset.color);
-$('addMemo').onclick=()=>{capture();if(!selection){status('先に本文の文字を選択してください。');return}const note=prompt('選択箇所へのメモ');if(note!==null)addMark('yellow',note)};
-for(const id of ['prev','prev2'])$(id).onclick=()=>go(state.page-1);for(const id of ['next','next2'])$(id).onclick=()=>go(state.page+1);$('pageNum').onchange=()=>go(Number($('pageNum').value));$('layout').onclick=()=>{original=!original;render()};$('themeBtn').onclick=()=>{state.dark=!state.dark;document.body.classList.toggle('dark',state.dark);save()};$('bookmark').onclick=()=>{const p=state.page;state.bookmarks=state.bookmarks.includes(p)?state.bookmarks.filter(x=>x!==p):[...state.bookmarks,p];save();render()};$('pageMemo').oninput=()=>{state.memos[state.page]=$('pageMemo').value;save()};$('readCheck').onchange=()=>{const p=state.page;state.read=$('readCheck').checked?[...new Set([...state.read,p])]:state.read.filter(x=>x!==p);save();$('progress').value=state.read.length};
-function panel(title){$('panelTitle').textContent=title;$('panelBody').replaceChildren();if(!$('panel').open)$('panel').showModal();return $('panelBody')}
-function jump(p){$('panel').close();go(p)}$('closePanel').onclick=()=>$('panel').close();
-$('tocBtn').onclick=()=>{const b=panel('目次');for(const [p,t] of chapters){const d=el('div',undefined,'entry');d.append(btn(`${t}　p.${p}`,()=>jump(p)));b.append(d)}};
-$('searchBtn').onclick=()=>{const b=panel('全文検索'), input=el('input');input.type='search';input.placeholder='疾患名・英語・略称';input.className='search-input';const out=el('div');b.append(input,out);input.oninput=()=>{out.replaceChildren();const q=input.value.trim().toLowerCase();if(!q)return;let count=0;book.forEach((t,i)=>{const pos=t.toLowerCase().indexOf(q);if(pos<0)return;count++;const d=el('div',undefined,'entry');d.append(btn(`p.${i+1}`,()=>jump(i+1)),el('p',t.slice(Math.max(0,pos-45),pos+q.length+65)));out.append(d)});out.prepend(el('p',`${count} ページ該当`))};input.focus()};
-function records(){const b=panel('学習記録');b.append(el('p',`学習済み ${state.read.length} / ${N} ページ（${Math.round(state.read.length/N*100)}%）`),el('h3','しおり'));for(const p of [...state.bookmarks].sort((a,b)=>a-b))b.append(btn(`p.${p}`,()=>jump(p)));b.append(el('h3','マーカー・下線・選択メモ'));for(const m of [...state.marks].sort((a,b)=>a.page-b.page||a.start-b.start)){const d=el('div',undefined,'entry');d.append(btn(`p.${m.page}`,()=>jump(m.page)),el('p',book[m.page-1].slice(m.start,m.end),m.color),el('p',m.note),btn('メモ編集',()=>{const n=prompt('メモ',m.note);if(n!==null){m.note=n;save();records()}}),btn('削除',()=>{if(confirm('この記録を削除しますか？')){state.marks=state.marks.filter(x=>x.id!==m.id);save();renderText();records()}}));b.append(d)}b.append(el('h3','ページメモ'));for(const [p,t] of Object.entries(state.memos))if(t.trim()){const d=el('div',undefined,'entry');d.append(btn(`p.${p}`,()=>jump(Number(p))),el('p',t));b.append(d)}}$('notesBtn').onclick=records;
-$('backupBtn').onclick=()=>{const b=panel('管理・バックアップ');b.append(btn('私的学習用図版を読み込む・管理する',figureImportPanel));b.append(el('p','記録はこの端末・ブラウザ内に保存します。端末間同期はありません。定期的にバックアップしてください。'));b.append(btn('記録をJSONで書き出す',()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='clinical-library-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}));const input=el('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const s=validate(JSON.parse(await input.files[0].text()));if(confirm('現在の記録をバックアップの内容で置き換えますか？')){state=s;const ok=save();render();$('panel').close();if(ok)status('バックアップを復元しました。')}}catch(e){alert('復元できません：'+e.message)}};b.append(el('p','JSONバックアップから復元'),input);const a=el('a','原本PDFを開く');a.href='original.pdf';a.target='_blank';a.rel='noopener';b.append(el('p'),a,el('p','iPhone / iPad：Safariの共有メニューから「ホーム画面に追加」。初回はオンラインで全教材を保存してください。'));};
+let state=fresh(), selection=null, original=true;
+const reader=$('reader');
 
-// v3: private visual atlas; pictures remain in the local browser, never uploaded.
-const FIGDB='adjustment-clinical-figures-v3', FIGSTORE='packs';
-let visualPack=new Map(), visualReady=false;
-function openFigureDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(FIGDB,1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains(FIGSTORE))r.result.createObjectStore(FIGSTORE)};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('図版保存領域を開けません'))})}
-async function figureDB(mode,operation){const db=await openFigureDB();return new Promise((resolve,reject)=>{try{const tx=db.transaction(FIGSTORE,mode),r=operation(tx.objectStore(FIGSTORE));let value;r.onsuccess=()=>value=r.result;tx.oncomplete=()=>{db.close();resolve(value)};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||r.error||Error('図版保存失敗'))}}catch(e){db.close();reject(e)}})}
-function validateFigurePack(p){if(!p||p.format!=='clinical-library-figures-v3'||p.version!==1||!Array.isArray(p.figures)||p.figures.length!==37)throw Error('37項目の専用図版JSONを選択してください');const seen=new Set();for(const f of p.figures){if(!f||!Number.isInteger(f.page)||f.page<82||f.page>118||seen.has(f.page)||f.file!==`test-${String(f.page-81).padStart(3,'0')}.webp`||typeof f.name!=='string'||typeof f.data!=='string'||f.data.length>3000000||!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(f.data))throw Error('図版データが不正です');seen.add(f.page)}return p}
-function setFigurePack(p){visualPack=new Map(p.figures.map(f=>[f.page,f]));visualReady=true;renderFigure()}
-function renderFigure(){const visible=state.page>=82&&state.page<=118, section=$('figurePanel'), img=$('figureImage'), f=visualPack.get(state.page);if(original){if($('facsimile').nextElementSibling!==section)$('facsimile').after(section)}else{if(reader.previousElementSibling!==section)reader.before(section)}section.hidden=!visible;$('figureZoom').hidden=!visible||!f;$('figureImportBtn').hidden=!!f;img.hidden=!visible||!f;if(visible&&f){if(img.getAttribute('src')!==f.data)img.src=f.data;img.alt=f.name+' — 学習用参考図版';$('figureStatus').textContent=`図版 ${state.page-81}/37`}else{img.removeAttribute('src');$('figureStatus').textContent=visualReady?'私的学習用図版JSONを読み込むと表示されます。':'図版データを確認中…'}}
-function showFigure(){const f=visualPack.get(state.page);if(!f)return;const b=panel(f.name);$('panel').classList.add('figure-open');const img=el('img',undefined,'figure-zoom');img.src=f.data;img.alt=f.name;b.append(img)}
-$('figureZoom').onclick=showFigure;$('figureImage').onclick=showFigure;$('panel').addEventListener('close',()=>$('panel').classList.remove('figure-open'));
-function figureImportPanel(){const b=panel('私的学習用図版の管理');b.append(el('p','図版JSONを1回読み込むと、このブラウザ内だけに保存されます。公開サーバーには送信されません。'),el('p',`保存済み：${visualPack.size} / 37`));const input=el('input');input.type='file';input.accept='.json,application/json';input.onchange=async()=>{try{const file=input.files[0];if(!file)return;if(file.size>30*1024*1024)throw Error('ファイルが大きすぎます');const p=validateFigurePack(JSON.parse(await file.text()));await figureDB('readwrite',s=>s.put(p,'active'));setFigurePack(p);$('panel').close();status('私的学習用図版37ページを端末内に保存しました。')}catch(e){alert('読み込みできません：'+e.message)}};b.append(input,btn('端末内の図版を削除',async()=>{if(!confirm('図版のみ削除します。マーカーや学習メモは保持されます。'))return;try{await figureDB('readwrite',s=>s.delete('active'));visualPack.clear();visualReady=true;renderFigure();$('panel').close();status('図版を削除しました。')}catch(e){alert('削除できません：'+e.message)}}),el('p','医療監修前。元画像の公開・転載の許諾は未確認です。図版JSONはGitHubなどに公開しないでください。'))}
+function validate(s){
+  if(!s||s.version!==1||!Number.isInteger(s.page)||s.page<1||s.page>N||!Array.isArray(s.marks)||!Array.isArray(s.bookmarks)||!Array.isArray(s.read)||!s.memos||typeof s.memos!=='object')throw Error('形式が異なります');
+  const validPage=p=>Number.isInteger(p)&&p>=1&&p<=N;
+  if(!s.bookmarks.every(validPage)||!s.read.every(validPage)||!s.marks.every(m=>m&&validPage(m.page)&&Number.isInteger(m.start)&&Number.isInteger(m.end)&&m.start>=0&&m.end>m.start&&m.end<=book[m.page-1].length&&colors.includes(m.color)&&typeof m.id==='string'&&typeof m.note==='string')||!Object.entries(s.memos).every(([k,v])=>validPage(Number(k))&&typeof v==='string'))throw Error('記録が不正です');
+  return {
+    version:1,
+    page:s.page,
+    marks:s.marks,
+    bookmarks:[...new Set(s.bookmarks)],
+    read:[...new Set(s.read)],
+    memos:s.memos,
+    dark:!!s.dark
+  };
+}
+
+function status(s){
+  $('status').textContent=s;
+}
+
+try{
+  const raw=localStorage.getItem(KEY);
+  if(raw)state=validate(JSON.parse(raw));
+}catch(e){
+  status('保存済み記録を読み込めませんでした。');
+}
+
+function save(){
+  try{
+    localStorage.setItem(KEY,JSON.stringify(state));
+    return true;
+  }catch(e){
+    status('保存できません。管理からバックアップしてください。');
+    return false;
+  }
+}
+
+function el(tag,text,cls){
+  const a=document.createElement(tag);
+  if(text!==undefined)a.textContent=text;
+  if(cls)a.className=cls;
+  return a;
+}
+
+function btn(text,fn){
+  const a=el('button',text);
+  a.addEventListener('click',fn);
+  return a;
+}
+
+function renderText(){
+  const t=book[state.page-1];
+  const ms=state.marks.filter(m=>m.page===state.page);
+  const points=[...new Set([0,t.length,...ms.flatMap(m=>[m.start,m.end])])].sort((a,b)=>a-b);
+
+  reader.replaceChildren();
+
+  for(let i=0;i<points.length-1;i++){
+    const a=points[i];
+    const b=points[i+1];
+    const active=ms.filter(m=>m.start<=a&&m.end>=b);
+    const last=active.filter(m=>m.color!=='underline').at(-1);
+
+    const node=el(
+      last?'mark':'span',
+      t.slice(a,b),
+      [
+        last?.color,
+        active.some(m=>m.color==='underline')?'underline':''
+      ].filter(Boolean).join(' ')
+    );
+
+    reader.append(node);
+  }
+}
+
+function render(){
+  selection=null;
+  renderText();
+
+  $('pageNum').value=state.page;
+  $('progress').value=state.read.length;
+  $('progress').max=N;
+  $('progress').title=`学習済み ${state.read.length}/${N}`;
+
+  $('bookmark').setAttribute(
+    'aria-pressed',
+    state.bookmarks.includes(state.page)
+  );
+
+  $('bookmark').textContent=
+    state.bookmarks.includes(state.page)
+      ?'しおり解除'
+      :'しおり';
+
+  $('pageMemo').value=state.memos[state.page]||'';
+  $('readCheck').checked=state.read.includes(state.page);
+
+  for(const id of ['prev','prev2']){
+    $(id).disabled=state.page===1;
+  }
+
+  for(const id of ['next','next2']){
+    $(id).disabled=state.page===N;
+  }
+
+  const url=`pages/${String(state.page).padStart(3,'0')}.webp`;
+
+  $('pageImage').src=url;
+  $('imageLink').href=url;
+
+  $('reader').hidden=original;
+  $('tools').hidden=original;
+  $('facsimile').hidden=!original;
+
+  const visualWrap=$('visualWrap');
+
+  if(visualWrap){
+    visualWrap.hidden=!original;
+  }
+
+  $('layout').textContent=
+    original?'本文表示':'原本表示';
+
+  document.body.classList.toggle('dark',state.dark);
+
+  renderFigure();
+}
+
+function go(p){
+  if(!Number.isFinite(p))return;
+
+  state.page=Math.max(
+    1,
+    Math.min(N,Math.trunc(p))
+  );
+
+  save();
+  render();
+  window.scrollTo(0,0);
+}
+
+function capture(){
+  const s=window.getSelection();
+
+  if(!s||s.isCollapsed||!s.rangeCount)return;
+
+  const r=s.getRangeAt(0);
+
+  if(
+    !reader.contains(r.startContainer)||
+    !reader.contains(r.endContainer)
+  )return;
+
+  const a=r.cloneRange();
+
+  a.selectNodeContents(reader);
+  a.setEnd(r.startContainer,r.startOffset);
+
+  const start=a.toString().length;
+  const end=start+r.toString().length;
+
+  if(end>start&&end<=book[state.page-1].length){
+    selection={
+      page:state.page,
+      start,
+      end
+    };
+  }
+}
+
+document.addEventListener('selectionchange',capture);
+
+$('tools').addEventListener('pointerdown',capture);
+
+$('tools').addEventListener('mousedown',e=>{
+  if(e.target.closest('button'))e.preventDefault();
+});
+
+function addMark(color,note=''){
+  capture();
+
+  if(!selection||selection.page!==state.page){
+    status('先に本文の文字を選択してください。');
+    return false;
+  }
+
+  state.marks.push({
+    ...selection,
+    color,
+    note,
+    id:crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`
+  });
+
+  const ok=save();
+
+  window.getSelection()?.removeAllRanges();
+
+  selection=null;
+
+  renderText();
+
+  if(ok)status('学習記録を保存しました。');
+
+  return true;
+}
+
+for(const b of document.querySelectorAll('[data-color]')){
+  b.onclick=()=>addMark(b.dataset.color);
+}
+
+$('addMemo').onclick=()=>{
+  capture();
+
+  if(!selection){
+    status('先に本文の文字を選択してください。');
+    return;
+  }
+
+  const note=prompt('選択箇所へのメモ');
+
+  if(note!==null)addMark('yellow',note);
+};
+
+for(const id of ['prev','prev2']){
+  $(id).onclick=()=>go(state.page-1);
+}
+
+for(const id of ['next','next2']){
+  $(id).onclick=()=>go(state.page+1);
+}
+
+$('pageNum').onchange=()=>{
+  go(Number($('pageNum').value));
+};
+
+$('layout').onclick=()=>{
+  original=!original;
+  render();
+};
+
+$('themeBtn').onclick=()=>{
+  state.dark=!state.dark;
+  document.body.classList.toggle('dark',state.dark);
+  save();
+};
+
+$('bookmark').onclick=()=>{
+  const p=state.page;
+
+  state.bookmarks=state.bookmarks.includes(p)
+    ?state.bookmarks.filter(x=>x!==p)
+    :[...state.bookmarks,p];
+
+  save();
+  render();
+};
+
+$('pageMemo').oninput=()=>{
+  state.memos[state.page]=$('pageMemo').value;
+  save();
+};
+
+$('readCheck').onchange=()=>{
+  const p=state.page;
+
+  state.read=$('readCheck').checked
+    ?[...new Set([...state.read,p])]
+    :state.read.filter(x=>x!==p);
+
+  save();
+
+  $('progress').value=state.read.length;
+};
+
+function panel(title){
+  $('panelTitle').textContent=title;
+  $('panelBody').replaceChildren();
+
+  if(!$('panel').open){
+    $('panel').showModal();
+  }
+
+  return $('panelBody');
+}
+
+function jump(p){
+  $('panel').close();
+  go(p);
+}
+
+$('closePanel').onclick=()=>{
+  $('panel').close();
+};
+
+$('tocBtn').onclick=()=>{
+  const b=panel('目次');
+
+  for(const [p,t] of chapters){
+    const d=el('div',undefined,'entry');
+
+    d.append(
+      btn(`${t}　p.${p}`,()=>jump(p))
+    );
+
+    b.append(d);
+  }
+};
+
+$('searchBtn').onclick=()=>{
+  const b=panel('全文検索');
+  const input=el('input');
+
+  input.type='search';
+  input.placeholder='疾患名・英語・略称';
+  input.className='search-input';
+
+  const out=el('div');
+
+  b.append(input,out);
+
+  input.oninput=()=>{
+    out.replaceChildren();
+
+    const q=input.value.trim().toLowerCase();
+
+    if(!q)return;
+
+    let count=0;
+
+    book.forEach((t,i)=>{
+      const pos=t.toLowerCase().indexOf(q);
+
+      if(pos<0)return;
+
+      count++;
+
+      const d=el('div',undefined,'entry');
+
+      d.append(
+        btn(`p.${i+1}`,()=>jump(i+1)),
+        el(
+          'p',
+          t.slice(
+            Math.max(0,pos-45),
+            pos+q.length+65
+          )
+        )
+      );
+
+      out.append(d);
+    });
+
+    out.prepend(
+      el('p',`${count} ページ該当`)
+    );
+  };
+
+  input.focus();
+};
+
+function records(){
+  const b=panel('学習記録');
+
+  b.append(
+    el(
+      'p',
+      `学習済み ${state.read.length} / ${N} ページ（${Math.round(state.read.length/N*100)}%）`
+    ),
+    el('h3','しおり')
+  );
+
+  for(const p of [...state.bookmarks].sort((a,b)=>a-b)){
+    b.append(
+      btn(`p.${p}`,()=>jump(p))
+    );
+  }
+
+  b.append(
+    el('h3','マーカー・下線・選択メモ')
+  );
+
+  for(const m of [...state.marks].sort((a,b)=>a.page-b.page||a.start-b.start)){
+    const d=el('div',undefined,'entry');
+
+    d.append(
+      btn(`p.${m.page}`,()=>jump(m.page)),
+      el(
+        'p',
+        book[m.page-1].slice(m.start,m.end),
+        m.color
+      ),
+      el('p',m.note),
+
+      btn('メモ編集',()=>{
+        const n=prompt('メモ',m.note);
+
+        if(n!==null){
+          m.note=n;
+          save();
+          records();
+        }
+      }),
+
+      btn('削除',()=>{
+        if(confirm('この記録を削除しますか？')){
+          state.marks=state.marks.filter(x=>x.id!==m.id);
+          save();
+          renderText();
+          records();
+        }
+      })
+    );
+
+    b.append(d);
+  }
+
+  b.append(
+    el('h3','ページメモ')
+  );
+
+  for(const [p,t] of Object.entries(state.memos)){
+    if(t.trim()){
+      const d=el('div',undefined,'entry');
+
+      d.append(
+        btn(`p.${p}`,()=>jump(Number(p))),
+        el('p',t)
+      );
+
+      b.append(d);
+    }
+  }
+}
+
+$('notesBtn').onclick=records;
+
+$('backupBtn').onclick=()=>{
+  const b=panel('管理・バックアップ');
+
+  b.append(
+    btn(
+      '私的学習用図版を読み込む・管理する',
+      figureImportPanel
+    )
+  );
+
+  b.append(
+    el(
+      'p',
+      '記録はこの端末・ブラウザ内に保存します。端末間同期はありません。定期的にバックアップしてください。'
+    )
+  );
+
+  b.append(
+    btn('記録をJSONで書き出す',()=>{
+      const u=URL.createObjectURL(
+        new Blob(
+          [JSON.stringify(state,null,2)],
+          {type:'application/json'}
+        )
+      );
+
+      const a=el('a');
+
+      a.href=u;
+      a.download='clinical-library-backup.json';
+      a.click();
+
+      setTimeout(
+        ()=>URL.revokeObjectURL(u),
+        1000
+      );
+    })
+  );
+
+  const input=el('input');
+
+  input.type='file';
+  input.accept='.json,application/json';
+
+  input.onchange=async()=>{
+    try{
+      const s=validate(
+        JSON.parse(
+          await input.files[0].text()
+        )
+      );
+
+      if(confirm('現在の記録をバックアップの内容で置き換えますか？')){
+        state=s;
+
+        const ok=save();
+
+        render();
+
+        $('panel').close();
+
+        if(ok){
+          status('バックアップを復元しました。');
+        }
+      }
+    }catch(e){
+      alert('復元できません：'+e.message);
+    }
+  };
+
+  b.append(
+    el('p','JSONバックアップから復元'),
+    input
+  );
+
+  const a=el('a','原本PDFを開く');
+
+  a.href='original.pdf';
+  a.target='_blank';
+  a.rel='noopener';
+
+  b.append(
+    el('p'),
+    a,
+    el(
+      'p',
+      'iPhone / iPad：Safariの共有メニューから「ホーム画面に追加」。初回はオンラインで全教材を保存してください。'
+    )
+  );
+};
+
+/* Clinical Library v3.2
+   Private Visual Atlas
+   Existing IndexedDB preserved
+*/
+
+const FIGDB='adjustment-clinical-figures-v3';
+const FIGSTORE='packs';
+
+let visualPack=new Map();
+let visualReady=false;
+
+function openFigureDB(){
+  return new Promise((resolve,reject)=>{
+    const r=indexedDB.open(FIGDB,1);
+
+    r.onupgradeneeded=()=>{
+      if(!r.result.objectStoreNames.contains(FIGSTORE)){
+        r.result.createObjectStore(FIGSTORE);
+      }
+    };
+
+    r.onsuccess=()=>{
+      resolve(r.result);
+    };
+
+    r.onerror=()=>{
+      reject(r.error);
+    };
+
+    r.onblocked=()=>{
+      reject(
+        Error('図版保存領域を開けません')
+      );
+    };
+  });
+}
+
+async function figureDB(mode,operation){
+  const db=await openFigureDB();
+
+  return new Promise((resolve,reject)=>{
+    try{
+      const tx=db.transaction(FIGSTORE,mode);
+      const r=operation(tx.objectStore(FIGSTORE));
+
+      let value;
+
+      r.onsuccess=()=>{
+        value=r.result;
+      };
+
+      tx.oncomplete=()=>{
+        db.close();
+        resolve(value);
+      };
+
+      tx.onerror=tx.onabort=()=>{
+        db.close();
+
+        reject(
+          tx.error||
+          r.error||
+          Error('図版保存失敗')
+        );
+      };
+    }catch(e){
+      db.close();
+      reject(e);
+    }
+  });
+}
+
+function validateFigurePack(p){
+  if(
+    !p||
+    p.format!=='clinical-library-figures-v3'||
+    p.version!==1||
+    !Array.isArray(p.figures)||
+    p.figures.length!==37
+  ){
+    throw Error('37項目の専用図版JSONを選択してください');
+  }
+
+  const seen=new Set();
+
+  for(const f of p.figures){
+    if(
+      !f||
+      !Number.isInteger(f.page)||
+      f.page<82||
+      f.page>118||
+      seen.has(f.page)||
+      f.file!==`test-${String(f.page-81).padStart(3,'0')}.webp`||
+      typeof f.name!=='string'||
+      typeof f.data!=='string'||
+      f.data.length>3000000||
+      !/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(f.data)
+    ){
+      throw Error('図版データが不正です');
+    }
+
+    seen.add(f.page);
+  }
+
+  return p;
+}
+
+function setFigurePack(p){
+  visualPack=new Map(
+    p.figures.map(f=>[f.page,f])
+  );
+
+  visualReady=true;
+
+  renderFigure();
+}
+
+/* v3.2
+   原本表示：見開きレイアウト
+   本文表示：本文上部に図版を配置
+*/
+
+function renderFigure(){
+  const visible=state.page>=82&&state.page<=118;
+
+  const section=$('figurePanel');
+  const img=$('figureImage');
+  const visualWrap=$('visualWrap');
+  const facsimile=$('facsimile');
+
+  const f=visualPack.get(state.page);
+
+  if(original){
+
+    if(visualWrap){
+
+      if(section.parentElement!==visualWrap){
+        visualWrap.append(section);
+      }
+
+    }else{
+
+      if(facsimile.nextElementSibling!==section){
+        facsimile.after(section);
+      }
+
+    }
+
+  }else{
+
+    if(reader.previousElementSibling!==section){
+      reader.before(section);
+    }
+
+  }
+
+  section.hidden=!visible;
+
+  $('figureZoom').hidden=!visible||!f;
+  $('figureImportBtn').hidden=!!f;
+
+  img.hidden=!visible||!f;
+
+  if(visible&&f){
+
+    if(img.getAttribute('src')!==f.data){
+      img.src=f.data;
+    }
+
+    img.alt=f.name+' — 学習用参考図版';
+
+    $('figureStatus').textContent=
+      `図版 ${state.page-81}/37`;
+
+  }else{
+
+    img.removeAttribute('src');
+
+    $('figureStatus').textContent=
+      visualReady
+        ?'私的学習用図版JSONを読み込むと表示されます。'
+        :'図版データを確認中…';
+
+  }
+}
+
+function showFigure(){
+  const f=visualPack.get(state.page);
+
+  if(!f)return;
+
+  const b=panel(f.name);
+
+  $('panel').classList.add('figure-open');
+
+  const img=el(
+    'img',
+    undefined,
+    'figure-zoom'
+  );
+
+  img.src=f.data;
+  img.alt=f.name;
+
+  b.append(img);
+}
+
+$('figureZoom').onclick=showFigure;
+$('figureImage').onclick=showFigure;
+
+$('panel').addEventListener('close',()=>{
+  $('panel').classList.remove('figure-open');
+});
+
+function figureImportPanel(){
+  const b=panel('私的学習用図版の管理');
+
+  b.append(
+    el(
+      'p',
+      '図版JSONを1回読み込むと、このブラウザ内だけに保存されます。公開サーバーには送信されません。'
+    ),
+    el(
+      'p',
+      `保存済み：${visualPack.size} / 37`
+    )
+  );
+
+  const input=el('input');
+
+  input.type='file';
+  input.accept='.json,application/json';
+
+  input.onchange=async()=>{
+    try{
+      const file=input.files[0];
+
+      if(!file)return;
+
+      if(file.size>30*1024*1024){
+        throw Error('ファイルが大きすぎます');
+      }
+
+      const p=validateFigurePack(
+        JSON.parse(
+          await file.text()
+        )
+      );
+
+      await figureDB(
+        'readwrite',
+        s=>s.put(p,'active')
+      );
+
+      setFigurePack(p);
+
+      $('panel').close();
+
+      status('私的学習用図版37ページを端末内に保存しました。');
+
+    }catch(e){
+
+      alert('読み込みできません：'+e.message);
+
+    }
+  };
+
+  b.append(
+    input,
+
+    btn('端末内の図版を削除',async()=>{
+
+      if(!confirm('図版のみ削除します。マーカーや学習メモは保持されます。')){
+        return;
+      }
+
+      try{
+
+        await figureDB(
+          'readwrite',
+          s=>s.delete('active')
+        );
+
+        visualPack.clear();
+
+        visualReady=true;
+
+        renderFigure();
+
+        $('panel').close();
+
+        status('図版を削除しました。');
+
+      }catch(e){
+
+        alert('削除できません：'+e.message);
+
+      }
+    }),
+
+    el(
+      'p',
+      '医療監修前。元画像の公開・転載の許諾は未確認です。図版JSONはGitHubなどに公開しないでください。'
+    )
+  );
+}
+
 $('figureImportBtn').onclick=figureImportPanel;
-async function loadFigures(){try{const p=await figureDB('readonly',s=>s.get('active'));if(p)setFigurePack(validateFigurePack(p));else{visualReady=true;renderFigure()}}catch(e){visualReady=true;renderFigure();status('図版保存領域を読み込めません。管理から再読み込みしてください。')}}
 
-render();loadFigures();if('serviceWorker'in navigator&&location.protocol!=='file:'){navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>status('オフライン教材の準備完了。')).catch(()=>status('オフライン保存に失敗しました。オンラインで再読み込みしてください。'))}else status('ローカル閲覧モード。オフラインPWA機能はHTTPSで利用できます。');
+async function loadFigures(){
+  try{
+
+    const p=await figureDB(
+      'readonly',
+      s=>s.get('active')
+    );
+
+    if(p){
+
+      setFigurePack(
+        validateFigurePack(p)
+      );
+
+    }else{
+
+      visualReady=true;
+
+      renderFigure();
+
+    }
+
+  }catch(e){
+
+    visualReady=true;
+
+    renderFigure();
+
+    status('図版保存領域を読み込めません。管理から再読み込みしてください。');
+
+  }
+}
+
+/* Application initialization */
+
+render();
+
+loadFigures();
+
+if(
+  'serviceWorker'in navigator&&
+  location.protocol!=='file:'
+){
+
+  navigator.serviceWorker
+    .register('./sw.js')
+    .then(()=>navigator.serviceWorker.ready)
+    .then(()=>{
+      status('オフライン教材の準備完了。');
+    })
+    .catch(()=>{
+      status('オフライン保存に失敗しました。オンラインで再読み込みしてください。');
+    });
+
+}else{
+
+  status('ローカル閲覧モード。オフラインPWA機能はHTTPSで利用できます。');
+
+}
