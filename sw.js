@@ -1,5 +1,10 @@
 
-const CACHE='clinical-library-v3.3';
+/* Clinical Library v3.5
+   Service Worker / Update Management
+*/
+
+const VERSION='3.5';
+const CACHE=`clinical-library-v${VERSION}`;
 
 const ASSETS=[
   './',
@@ -17,133 +22,193 @@ const ASSETS=[
   )
 ];
 
-self.addEventListener('install',e=>
-  e.waitUntil(
-    caches.open(CACHE)
-      .then(c=>c.addAll(ASSETS))
-      .then(()=>self.skipWaiting())
-  )
+const NETWORK_FIRST=new Set(
+  [
+    './',
+    './index.html',
+    './style.css',
+    './app.js',
+    './book.js',
+    './manifest.json'
+  ].map(path=>new URL(path,self.registration.scope).pathname)
 );
 
-self.addEventListener('activate',e=>
-  e.waitUntil(
-    caches.keys()
-      .then(keys=>Promise.all(
-        keys
-          .filter(k=>
-            k.startsWith('clinical-library-') &&
-            k!==CACHE
+/* Installation */
+
+self.addEventListener('install',event=>{
+  event.waitUntil(
+    (async()=>{
+
+      const cache=await caches.open(CACHE);
+
+      await cache.addAll(
+        ASSETS.map(path=>
+          new Request(
+            new URL(path,self.registration.scope),
+            {cache:'reload'}
           )
-          .map(k=>caches.delete(k))
-      ))
-      .then(()=>self.clients.claim())
-  )
-);
+        )
+      );
 
-self.addEventListener('fetch',e=>{
+      await self.skipWaiting();
 
-  if(
-    e.request.method!=='GET' ||
-    new URL(e.request.url).origin!==self.location.origin
-  )return;
-
-  e.respondWith(
-    caches.open(CACHE).then(async c=>{
-
-      const hit=await c.match(e.request);
-
-      if(hit)return hit;
-
-      try{
-
-        return await fetch(e.request);
-
-      }catch(err){
-
-        if(e.request.mode==='navigate'){
-          return c.match('./index.html');
-        }
-
-        throw err;
-
-      }
-
-    })
+    })()
   );
+});
+
+/* Activation */
+
+self.addEventListener('activate',event=>{
+  event.waitUntil(
+    (async()=>{
+
+      const keys=await caches.keys();
+
+      await Promise.all(
+        keys
+          .filter(key=>
+            key.startsWith('clinical-library-') &&
+            key!==CACHE
+          )
+          .map(key=>caches.delete(key))
+      );
+
+      await self.clients.claim();
+
+    })()
+  );
+});
+
+/* Update communication */
+
+self.addEventListener('message',event=>{
+
+  const data=event.data;
+
+  if(!data)return;
+
+  if(data.type==='SKIP_WAITING'){
+    event.waitUntil(self.skipWaiting());
+  }
+
+  if(data.type==='GET_VERSION'){
+
+    if(event.ports&&event.ports[0]){
+      event.ports[0].postMessage({
+        version:VERSION
+      });
+    }
+
+  }
 
 });
 
+/* Online-first application files */
 
-const CACHE='clinical-library-v3.4';
+async function networkFirst(request){
 
-const ASSETS=[
-  './',
-  './index.html',
-  './style.css',
-  './app.js',
-  './book.js',
-  './manifest.json',
-  './icon-192.png',
-  './icon-512.png',
-  './original.pdf',
-  ...Array.from(
-    {length:123},
-    (_,i)=>`./pages/${String(i+1).padStart(3,'0')}.webp`
-  )
-];
+  const cache=await caches.open(CACHE);
 
-self.addEventListener('install',e=>
-  e.waitUntil(
-    caches.open(CACHE)
-      .then(c=>c.addAll(ASSETS))
-      .then(()=>self.skipWaiting())
-  )
-);
+  try{
 
-self.addEventListener('activate',e=>
-  e.waitUntil(
-    caches.keys()
-      .then(keys=>Promise.all(
-        keys
-          .filter(k=>
-            k.startsWith('clinical-library-') &&
-            k!==CACHE
-          )
-          .map(k=>caches.delete(k))
-      ))
-      .then(()=>self.clients.claim())
-  )
-);
+    const response=await fetch(
+      request,
+      {cache:'no-store'}
+    );
 
-self.addEventListener('fetch',e=>{
+    if(!response.ok){
+      throw Error(`HTTP ${response.status}`);
+    }
+
+    try{
+      await cache.put(request,response.clone());
+    }catch(error){
+      console.warn('Cache write failed',error);
+    }
+
+    return response;
+
+  }catch(error){
+
+    const hit=await cache.match(
+      request,
+      {ignoreSearch:true}
+    );
+
+    if(hit)return hit;
+
+    if(request.mode==='navigate'){
+
+      const fallback=await cache.match(
+        new URL('./index.html',self.registration.scope)
+      );
+
+      if(fallback)return fallback;
+
+    }
+
+    throw error;
+
+  }
+
+}
+
+/* Cache-first textbook images */
+
+async function cacheFirst(request){
+
+  const cache=await caches.open(CACHE);
+
+  const hit=await cache.match(request);
+
+  if(hit)return hit;
+
+  const response=await fetch(request);
+
+  if(response.ok){
+
+    try{
+      await cache.put(request,response.clone());
+    }catch(error){
+      console.warn('Cache write failed',error);
+    }
+
+  }
+
+  return response;
+
+}
+
+/* Request routing */
+
+self.addEventListener('fetch',event=>{
+
+  const request=event.request;
+  const url=new URL(request.url);
+
+  if(request.method!=='GET')return;
+
+  if(url.origin!==self.location.origin)return;
+
+  if(!url.href.startsWith(self.registration.scope))return;
+
+  if(request.headers.has('range'))return;
 
   if(
-    e.request.method!=='GET' ||
-    new URL(e.request.url).origin!==self.location.origin
-  )return;
+    request.mode==='navigate' ||
+    NETWORK_FIRST.has(url.pathname)
+  ){
 
-  e.respondWith(
-    caches.open(CACHE).then(async c=>{
+    event.respondWith(
+      networkFirst(request)
+    );
 
-      const hit=await c.match(e.request);
+  }else{
 
-      if(hit)return hit;
+    event.respondWith(
+      cacheFirst(request)
+    );
 
-      try{
-
-        return await fetch(e.request);
-
-      }catch(err){
-
-        if(e.request.mode==='navigate'){
-          return c.match('./index.html');
-        }
-
-        throw err;
-
-      }
-
-    })
-  );
+  }
 
 });
