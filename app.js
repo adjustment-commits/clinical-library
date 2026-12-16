@@ -1459,3 +1459,475 @@ render();
   },true);
 
 })();
+
+
+/* ========================================
+   Clinical Library v3.5
+   Application Update Manager
+   ======================================== */
+
+(()=>{
+
+  'use strict';
+
+  const APP_VERSION='3.5';
+
+  const header=document.querySelector('header');
+  const nav=header.querySelector('nav');
+
+  if(document.getElementById('clUpdateBtn'))return;
+
+  /* Version label */
+
+  const versionLabel=document.createElement('small');
+
+  versionLabel.id='clAppVersion';
+  versionLabel.className='cl-app-version';
+
+  versionLabel.textContent=`v${APP_VERSION}`;
+
+  const brand=header.querySelector('small');
+
+  if(brand){
+    brand.after(versionLabel);
+  }else{
+    header.prepend(versionLabel);
+  }
+
+  /* Update button */
+
+  const updateButton=document.createElement('button');
+
+  updateButton.id='clUpdateBtn';
+  updateButton.type='button';
+  updateButton.textContent='最新版に更新';
+
+  nav.append(updateButton);
+
+  /* Update status */
+
+  const updateStatus=document.createElement('small');
+
+  updateStatus.id='clUpdateStatus';
+  updateStatus.setAttribute('role','status');
+
+  updateStatus.textContent='更新状態を確認中…';
+
+  nav.after(updateStatus);
+
+  function message(text){
+
+    updateStatus.textContent=text;
+
+  }
+
+  if(!('serviceWorker'in navigator)){
+
+    message('この環境では自動更新を利用できません。');
+
+    updateButton.disabled=true;
+
+    return;
+
+  }
+
+  let registration=null;
+  let checking=false;
+  let reloading=false;
+  let hadController=!!navigator.serviceWorker.controller;
+  let lastCheck=0;
+
+  const watchedWorkers=new WeakSet();
+
+  /* Reload without deleting learning records */
+
+  function reloadApplication(){
+
+    if(reloading)return;
+
+    reloading=true;
+
+    message('新しいバージョンを読み込んでいます…');
+
+    updateButton.disabled=true;
+
+    window.location.reload();
+
+  }
+
+  /* Detect active Service Worker replacement */
+
+  navigator.serviceWorker.addEventListener(
+    'controllerchange',
+    ()=>{
+
+      if(hadController){
+
+        reloadApplication();
+
+      }else{
+
+        hadController=true;
+
+        message(
+          navigator.onLine
+            ?`v${APP_VERSION}・閲覧可能`
+            :`v${APP_VERSION}・オフライン`
+        );
+
+      }
+
+    }
+  );
+
+  /* Get Service Worker version */
+
+  function readWorkerVersion(worker){
+
+    return new Promise(resolve=>{
+
+      if(!worker){
+
+        resolve(null);
+        return;
+
+      }
+
+      const channel=new MessageChannel();
+
+      let finished=false;
+
+      const timer=setTimeout(()=>{
+        finish(null);
+      },2000);
+
+      function finish(value){
+
+        if(finished)return;
+
+        finished=true;
+
+        clearTimeout(timer);
+
+        channel.port1.close();
+
+        resolve(value);
+
+      }
+
+      channel.port1.onmessage=event=>{
+
+        finish(event.data?.version||null);
+
+      };
+
+      try{
+
+        worker.postMessage(
+          {type:'GET_VERSION'},
+          [channel.port2]
+        );
+
+      }catch(error){
+
+        finish(null);
+
+      }
+
+    });
+
+  }
+
+  /* Monitor new worker */
+
+  function watchWorker(worker){
+
+    if(!worker)return;
+
+    if(watchedWorkers.has(worker))return;
+
+    watchedWorkers.add(worker);
+
+    function inspect(){
+
+      switch(worker.state){
+
+        case 'installing':
+
+          message(
+            '最新版とオフライン教材を取得中…'
+          );
+
+          break;
+
+        case 'installed':
+
+          message(
+            '最新版の取得完了。切り替えています…'
+          );
+
+          worker.postMessage({
+            type:'SKIP_WAITING'
+          });
+
+          break;
+
+        case 'activating':
+
+          message('最新版へ切り替え中…');
+
+          break;
+
+        case 'activated':
+
+          updateButton.disabled=false;
+
+          break;
+
+        case 'redundant':
+
+          updateButton.disabled=false;
+
+          message(
+            '更新に失敗しました。再度お試しください。'
+          );
+
+          break;
+
+      }
+
+    }
+
+    worker.addEventListener(
+      'statechange',
+      inspect
+    );
+
+    inspect();
+
+  }
+
+  /* Monitor registration */
+
+  function watchRegistration(reg){
+
+    if(registration===reg)return;
+
+    registration=reg;
+
+    reg.addEventListener(
+      'updatefound',
+      ()=>watchWorker(reg.installing)
+    );
+
+    if(reg.installing){
+      watchWorker(reg.installing);
+    }
+
+    if(reg.waiting){
+      watchWorker(reg.waiting);
+    }
+
+  }
+
+  /* Display version consistency */
+
+  async function showVersionStatus(){
+
+    if(registration?.installing||registration?.waiting)return;
+
+    const worker=navigator.serviceWorker.controller;
+
+    const workerVersion=await readWorkerVersion(worker);
+
+    if(reloading)return;
+
+    if(registration?.installing||registration?.waiting)return;
+
+    if(!navigator.onLine){
+
+      message(
+        `v${APP_VERSION}・オフライン`
+      );
+
+      return;
+
+    }
+
+    if(!workerVersion){
+
+      message(
+        `アプリ v${APP_VERSION}・更新状態未確認`
+      );
+
+      return;
+
+    }
+
+    if(workerVersion!==APP_VERSION){
+
+      message(
+        `アプリ v${APP_VERSION} / SW v${workerVersion}：再読み込みが必要です`
+      );
+
+      return;
+
+    }
+
+    message(
+      `v${APP_VERSION}・オフライン対応`
+    );
+
+  }
+
+  /* Check for new version */
+
+  async function checkUpdate(manual=false){
+
+    if(checking||reloading)return;
+
+    if(!navigator.onLine){
+
+      message(
+        `v${APP_VERSION}・オフラインのため更新できません`
+      );
+
+      return;
+
+    }
+
+    if(
+      !manual &&
+      Date.now()-lastCheck<60000
+    )return;
+
+    checking=true;
+
+    lastCheck=Date.now();
+
+    updateButton.disabled=true;
+
+    message('最新版を確認中…');
+
+    try{
+
+      const reg=await navigator.serviceWorker.register(
+        './sw.js',
+        {
+          updateViaCache:'none'
+        }
+      );
+
+      watchRegistration(reg);
+
+      await reg.update();
+
+      if(reg.installing){
+
+        watchWorker(reg.installing);
+
+        return;
+
+      }
+
+      if(reg.waiting){
+
+        watchWorker(reg.waiting);
+
+        reg.waiting.postMessage({
+          type:'SKIP_WAITING'
+        });
+
+        return;
+
+      }
+
+      if(manual){
+
+        reloadApplication();
+
+        return;
+
+      }
+
+      await showVersionStatus();
+
+    }catch(error){
+
+      console.error(
+        'Clinical Library update failed',
+        error
+      );
+
+      message(
+        '更新できませんでした。現在の教材と学習記録は保持されています。'
+      );
+
+    }finally{
+
+      checking=false;
+
+      if(!reloading){
+
+        updateButton.disabled=false;
+
+      }
+
+    }
+
+  }
+
+  /* Manual update */
+
+  updateButton.addEventListener(
+    'click',
+    ()=>checkUpdate(true)
+  );
+
+  /* Automatic update on returning to the app */
+
+  document.addEventListener(
+    'visibilitychange',
+    ()=>{
+
+      if(document.visibilityState==='visible'){
+
+        checkUpdate(false);
+
+      }
+
+    }
+  );
+
+  window.addEventListener(
+    'pageshow',
+    ()=>checkUpdate(false)
+  );
+
+  window.addEventListener(
+    'online',
+    ()=>{
+
+      lastCheck=0;
+
+      checkUpdate(false);
+
+    }
+  );
+
+  window.addEventListener(
+    'offline',
+    ()=>{
+
+      message(
+        `v${APP_VERSION}・オフライン`
+      );
+
+    }
+  );
+
+  /* Initial update check */
+
+  checkUpdate(false);
+
+})();
