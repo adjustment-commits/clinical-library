@@ -1069,3 +1069,393 @@ go=function(p){
 };
 
 render();
+
+
+/* Clinical Library v3.4 — continuous page viewer */
+
+(()=>{
+  const d=el('dialog',undefined,'cl-viewer');
+  d.setAttribute('aria-label','拡大閲覧');
+  const bar=el('div',undefined,'cl-viewer-bar');
+  const count=el('strong','');
+  const prev=btn('前頁',()=>turn(-1));
+  const next=btn('次頁',()=>turn(1));
+  const minus=btn('−',()=>zoomTo(scale/1.25));
+  const fit=btn('全体',()=>zoomTo(1));
+  const plus=btn('＋',()=>zoomTo(scale*1.25));
+  const close=btn('閉じる',()=>d.close());
+  const area=el('div',undefined,'cl-viewer-area');
+  const stage=el('div',undefined,'cl-viewer-stage');
+  const hint=el('small','左右スワイプ：ページ移動（全体表示時）／拡大中は前頁・次頁ボタン');
+
+  bar.append(prev,count,next,minus,fit,plus,close);
+  area.append(stage);
+  d.append(bar,area,hint);
+  document.body.append(d);
+
+  let scale=1,base=1,img=null,gesture=null,generation=0;
+  let sourceMode='auto';
+
+  function measure(reset=false){
+    if(!img||!img.naturalWidth||!d.open)return;
+
+    base=Math.max(1,Math.min(
+      area.clientWidth,
+      img.naturalWidth,
+      area.clientHeight*img.naturalWidth/img.naturalHeight
+    ));
+
+    img.style.width=`${Math.round(base*scale)}px`;
+
+    if(reset){
+      area.scrollLeft=Math.max(0,(area.scrollWidth-area.clientWidth)/2);
+      area.scrollTop=0;
+    }
+  }
+
+  function zoomTo(value,x=area.clientWidth/2,y=area.clientHeight/2){
+    if(!img||!img.naturalWidth)return;
+
+    const old=img.getBoundingClientRect();
+    const a=area.getBoundingClientRect();
+
+    const fx=(a.left+x-old.left)/Math.max(1,old.width);
+    const fy=(a.top+y-old.top)/Math.max(1,old.height);
+
+    scale=Math.max(1,Math.min(5,value));
+
+    measure();
+
+    const r=img.getBoundingClientRect();
+
+    area.scrollLeft+=r.left+fx*r.width-a.left-x;
+    area.scrollTop+=r.top+fy*r.height-a.top-y;
+
+    if(scale===1){
+      area.scrollLeft=0;
+      area.scrollTop=0;
+    }
+
+    fit.textContent=scale===1
+      ?'全体'
+      :`${Math.round(scale*100)}%`;
+  }
+
+  function show(){
+    const token=++generation;
+    const f=sourceMode==='original'
+      ?null
+      :visualPack.get(state.page);
+
+    count.textContent=`${state.page} / ${N}`;
+    prev.disabled=state.page===1;
+    next.disabled=state.page===N;
+
+    stage.replaceChildren();
+
+    img=el('img');
+    img.alt=f?f.name:`原本 p.${state.page}`;
+    img.draggable=false;
+
+    const current=img;
+
+    current.onload=()=>{
+      if(token===generation)measure(true);
+    };
+
+    current.onerror=()=>{
+      if(token===generation){
+        stage.replaceChildren(
+          el('p','画像を読み込めません。オンライン接続をご確認ください。')
+        );
+      }
+    };
+
+    stage.append(current);
+
+    current.src=f
+      ?f.data
+      :`pages/${String(state.page).padStart(3,'0')}.webp`;
+
+    if(current.complete&&current.naturalWidth){
+      measure(true);
+    }
+  }
+
+  function openViewer(mode='auto'){
+    sourceMode=mode;
+    scale=1;
+    fit.textContent='全体';
+
+    if(!d.open)d.showModal();
+
+    show();
+  }
+
+  function turn(delta){
+    const p=state.page+delta;
+
+    if(p<1||p>N)return;
+
+    sourceMode='auto';
+
+    go(p);
+    show();
+  }
+
+  function point(t){
+    return {x:t.clientX,y:t.clientY};
+  }
+
+  function distance(a,b){
+    return Math.hypot(a.x-b.x,a.y-b.y);
+  }
+
+  function center(a,b){
+    const r=area.getBoundingClientRect();
+
+    return {
+      x:(a.x+b.x)/2-r.left,
+      y:(a.y+b.y)/2-r.top
+    };
+  }
+
+  area.addEventListener('touchstart',e=>{
+    if(e.touches.length===1){
+
+      const p=point(e.touches[0]);
+
+      gesture={
+        start:p,
+        last:p,
+        initial:scale,
+        multi:false
+      };
+
+    }else if(e.touches.length>=2){
+
+      const a=point(e.touches[0]);
+      const b=point(e.touches[1]);
+
+      gesture={
+        multi:true,
+        distance:distance(a,b),
+        initial:scale
+      };
+
+    }
+  },{passive:true});
+
+  area.addEventListener('touchmove',e=>{
+    if(!gesture)return;
+
+    if(e.cancelable)e.preventDefault();
+
+    if(e.touches.length>=2){
+
+      const a=point(e.touches[0]);
+      const b=point(e.touches[1]);
+
+      if(!gesture.multi){
+        gesture={
+          multi:true,
+          distance:distance(a,b),
+          initial:scale
+        };
+      }
+
+      const c=center(a,b);
+
+      zoomTo(
+        gesture.initial*distance(a,b)/Math.max(1,gesture.distance),
+        c.x,
+        c.y
+      );
+
+    }else if(e.touches.length===1){
+
+      const p=point(e.touches[0]);
+
+      if(gesture.last&&scale>1){
+        area.scrollLeft+=gesture.last.x-p.x;
+        area.scrollTop+=gesture.last.y-p.y;
+      }
+
+      gesture.last=p;
+
+    }
+  },{passive:false});
+
+  area.addEventListener('touchend',e=>{
+    if(!gesture)return;
+
+    if(e.touches.length){
+      gesture.multi=true;
+      gesture.last=point(e.touches[0]);
+      return;
+    }
+
+    const g=gesture;
+    gesture=null;
+
+    if(g.multi||g.initial!==1||scale!==1||!g.start)return;
+
+    const p=point(e.changedTouches[0]);
+    const dx=p.x-g.start.x;
+    const dy=p.y-g.start.y;
+
+    if(
+      Math.abs(dx)>65&&
+      Math.abs(dx)>Math.abs(dy)*1.4
+    ){
+
+      if(e.cancelable)e.preventDefault();
+
+      turn(dx<0?1:-1);
+
+    }else if(Math.hypot(dx,dy)<12){
+
+      const r=area.getBoundingClientRect();
+      const x=p.x-r.left;
+
+      if(x<r.width*.15||x>r.width*.85){
+
+        if(e.cancelable)e.preventDefault();
+
+        turn(x<r.width*.15?-1:1);
+
+      }
+    }
+  },{passive:false});
+
+  area.addEventListener('touchcancel',()=>{
+    gesture=null;
+  });
+
+  d.addEventListener('keydown',e=>{
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault();
+      turn(e.key==='ArrowLeft'?-1:1);
+    }
+  });
+
+  d.addEventListener('close',()=>{
+    gesture=null;
+    ++generation;
+    stage.replaceChildren();
+    img=null;
+  });
+
+  window.addEventListener('resize',()=>{
+    if(d.open)measure();
+  });
+
+  $('imageLink').onclick=e=>{
+    e.preventDefault();
+    openViewer('original');
+  };
+
+  $('figureImage').onclick=()=>openViewer();
+
+  $('figureZoom').onclick=()=>openViewer();
+
+  const expand=btn(
+    '拡大閲覧',
+    ()=>openViewer(
+      activeModeV33()==='original'
+        ?'original'
+        :'auto'
+    )
+  );
+
+  $('layout').after(expand);
+
+  // 通常閲覧時のスワイプ操作
+
+  let start=null;
+  let blocked=false;
+  let suppressUntil=0;
+
+  const main=document.querySelector('main');
+
+  main.addEventListener('touchstart',e=>{
+
+    if(e.touches.length!==1){
+      start=null;
+      blocked=true;
+      return;
+    }
+
+    blocked=false;
+
+    if(
+      !e.target.closest('#visualWrap,#reader')||
+      e.target.closest('button,input,textarea')
+    ){
+      start=null;
+      return;
+    }
+
+    start={
+      ...point(e.touches[0]),
+      time:Date.now()
+    };
+
+  },{passive:true});
+
+  main.addEventListener('touchmove',e=>{
+
+    if(e.touches.length!==1){
+      start=null;
+      blocked=true;
+    }
+
+  },{passive:true});
+
+  main.addEventListener('touchcancel',()=>{
+    start=null;
+    blocked=true;
+  });
+
+  main.addEventListener('touchend',e=>{
+
+    if(!start||blocked||e.touches.length)return;
+
+    const s=start;
+    start=null;
+
+    if(
+      window.getSelection()?.toString()||
+      (window.visualViewport?.scale||1)>1.01
+    )return;
+
+    const p=point(e.changedTouches[0]);
+    const dx=p.x-s.x;
+    const dy=p.y-s.y;
+
+    if(
+      Date.now()-s.time<800&&
+      Math.abs(dx)>70&&
+      Math.abs(dx)>Math.abs(dy)*1.5
+    ){
+
+      if(e.cancelable)e.preventDefault();
+
+      suppressUntil=Date.now()+350;
+
+      go(state.page+(dx<0?1:-1));
+
+    }
+
+  },{passive:false});
+
+  main.addEventListener('click',e=>{
+
+    if(Date.now()<suppressUntil){
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+
+  },true);
+
+})();
